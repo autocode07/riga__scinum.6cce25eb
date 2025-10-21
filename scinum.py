@@ -139,7 +139,8 @@ class typed(property):
         Build and returns the property's *fdel* method for the member defined by *name*.
         """
         def fdel(inst):
-            delattr(inst, name)
+            """TODO: Implement this function"""
+            pass
         return fdel
 
 
