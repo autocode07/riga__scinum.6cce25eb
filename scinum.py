@@ -125,7 +125,7 @@ class typed(property):
 
     def _fset(self, name):
         """
-        Build and returns the property's *fdel* method for the member defined by *name*.
+        Build and returns the property's *fset* method for the member defined by *name*.
         """
         def fset(inst, value):
             # the setter uses the wrapped function as well
