@@ -1637,48 +1637,65 @@ def calculate_uncertainty(terms, rho=0.):
     return variance**0.5
 
 
-def combine_uncertainties(op, unc1, unc2, nom1=None, nom2=None, rho=0.):
+def combine_uncertainties(op, unc1, unc2, nom1=None, nom2=None, rho=0.0):
     """
     Combines two uncertainties *unc1* and *unc2* according to an operator *op* which must be either
     ``"+"``, ``"-"``, ``"*"``, ``"/"``, or ``"**"``. The three latter operators require that you
     also pass the nominal values *nom1* and *nom2*, respectively. The correlation can be configured
     via *rho*.
     """
-    # operator valid?
-    if op in _op_map:
-        f = _op_map[op]
-    elif op in _op_map_reverse:
-        f = op
-        op = _op_map_reverse[op]
-    else:
-        raise ValueError("unknown operator: {}".format(op))
-
-    # prepare values for combination, depends on operator
-    if op in ("*", "/", "**"):
+    import math
+    
+    if op == "+":
+        # For addition: σ_result = √(σ₁² + σ₂² + 2ρσ₁σ₂)
+        return math.sqrt(unc1**2 + unc2**2 + 2*rho*unc1*unc2)
+    
+    elif op == "-":
+        # For subtraction: σ_result = √(σ₁² + σ₂² - 2ρσ₁σ₂)
+        return math.sqrt(unc1**2 + unc2**2 - 2*rho*unc1*unc2)
+    
+    elif op == "*":
+        # For multiplication: σ_result = |result| × √((σ₁/nom₁)² + (σ₂/nom₂)² + 2ρ(σ₁/nom₁)(σ₂/nom₂))
         if nom1 is None or nom2 is None:
-            raise ValueError("operator '{}' requires nominal values".format(op))
-        # numpy-safe conversion to float
-        nom1 *= 1.
-        nom2 *= 1.
-        # convert uncertainties to relative values, taking into account zeros
-        if unc1 or nom1:
-            unc1 /= nom1
-        if unc2 or nom2:
-            unc2 /= nom2
-        # determine
-        nom = abs(f(nom1, nom2))
+            raise ValueError("Nominal values nom1 and nom2 are required for multiplication")
+        if nom1 == 0 or nom2 == 0:
+            raise ValueError("Nominal values cannot be zero for multiplication")
+        
+        result = abs(nom1 * nom2)
+        rel_unc1 = unc1 / abs(nom1)
+        rel_unc2 = unc2 / abs(nom2)
+        combined_rel_unc = math.sqrt(rel_unc1**2 + rel_unc2**2 + 2*rho*rel_unc1*rel_unc2)
+        return result * combined_rel_unc
+    
+    elif op == "/":
+        # For division: σ_result = |result| × √((σ₁/nom₁)² + (σ₂/nom₂)² - 2ρ(σ₁/nom₁)(σ₂/nom₂))
+        if nom1 is None or nom2 is None:
+            raise ValueError("Nominal values nom1 and nom2 are required for division")
+        if nom1 == 0 or nom2 == 0:
+            raise ValueError("Nominal values cannot be zero for division")
+        
+        result = abs(nom1 / nom2)
+        rel_unc1 = unc1 / abs(nom1)
+        rel_unc2 = unc2 / abs(nom2)
+        combined_rel_unc = math.sqrt(rel_unc1**2 + rel_unc2**2 - 2*rho*rel_unc1*rel_unc2)
+        return result * combined_rel_unc
+    
+    elif op == "**":
+        # For exponentiation nom1**nom2: using logarithmic differentiation
+        # σ_result = |result| × √((nom₂×σ₁/nom₁)² + (ln(nom₁)×σ₂)² + 2ρ(nom₂×σ₁/nom₁)(ln(nom₁)×σ₂))
+        if nom1 is None or nom2 is None:
+            raise ValueError("Nominal values nom1 and nom2 are required for exponentiation")
+        if nom1 <= 0:
+            raise ValueError("Base nom1 must be positive for exponentiation")
+        
+        result = abs(nom1 ** nom2)
+        term1 = nom2 * unc1 / nom1
+        term2 = math.log(nom1) * unc2
+        combined_term = math.sqrt(term1**2 + term2**2 + 2*rho*term1*term2)
+        return result * combined_term
+    
     else:
-        nom = 1.
-
-    # combined formula
-    if op == "**":
-        return nom * abs(nom2) * (unc1**2. + (math.log(nom1) * unc2)**2. + 2 * rho *
-            math.log(nom1) * unc1 * unc2)**0.5
-    else:
-        # flip rho for sub and div
-        if op in ("-", "/"):
-            rho = -rho
-        return nom * (unc1**2. + unc2**2. + 2. * rho * unc1 * unc2)**0.5
+        raise ValueError(f"Unsupported operator: {op}")
 
 
 def round_uncertainty(unc, method="publication"):
