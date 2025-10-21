@@ -1571,20 +1571,31 @@ def match_precision(val, ref, *args, **kwargs):
 
 
 def _infer_precision(unc, sig, mag, method):
+    """
+    Infers the precision for rounding an uncertainty based on the method and significand.
+    Returns a tuple of (precision, updated_significand, updated_magnitude).
+    """
     prec = 1
-    if method not in ("one", "onedigit"):
-        first_three = int(round(sig * 100))
-        if first_three <= 354:
-            prec += 1
-        elif first_three >= 950:
-            prec += 1
-            if method == "pdg":
-                sig = 1.0
-                mag += 1
-        if method in ("pub", "publication"):
-            prec += 1
-
-    return prec, sig, mag
+    
+    if method in ("one", "onedigit"):
+        # Always use 1 significant digit
+        return (prec, sig, mag)
+    
+    # For other methods, examine first three digits
+    first_three = int(round(sig * 100))
+    
+    if first_three <= 354:
+        prec += 1
+    elif first_three >= 950:
+        prec += 1
+        if method == "pdg":
+            sig = 1.0
+            mag += 1
+    
+    if method in ("pub", "publication"):
+        prec += 1
+    
+    return (prec, sig, mag)
 
 
 _op_map = {
